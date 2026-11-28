@@ -174,7 +174,7 @@ with tabs[0]:
     st.write("")
     btn_col1, btn_col2, btn_col3 = st.columns([1, 2, 1])
     with btn_col2:
-        run_user_predict = st.button("🚀 Generate Real ML Prediction", type="primary", use_container_width=True)
+        run_user_predict = st.button("🚀 Generate Real ML Prediction", type="primary", width="stretch")
 
     if run_user_predict:
         try:
@@ -252,7 +252,7 @@ with tabs[0]:
                     total["baseline_mw"],
                 ],
             }).set_index("Entity")
-            st.bar_chart(chart_df, use_container_width=True)
+            st.bar_chart(chart_df, width="stretch")
 
         else:
             p_cols = st.columns(3)
@@ -277,7 +277,7 @@ with tabs[1]:
 
     _, f_btn_col, _ = st.columns([1, 2, 1])
     with f_btn_col:
-        run_24h = st.button("Forecast Next 24 Hours", type="primary", use_container_width=True, key="run_24h_btn")
+        run_24h = st.button("Forecast Next 24 Hours", type="primary", width="stretch", key="run_24h_btn")
 
     if run_24h:
         try:
@@ -323,12 +323,12 @@ with tabs[1]:
             "Combined_Zones": "Combined Zones Sum",
             "Power demand": "Total Power Demand",
         })
-        st.line_chart(chart_data, use_container_width=True)
+        st.line_chart(chart_data, width="stretch")
 
         frame_display = frame.copy()
         numeric_f = frame_display.select_dtypes(include=[np.number]).columns
         frame_display[numeric_f] = frame_display[numeric_f].round(2)
-        st.dataframe(frame_display, use_container_width=True, hide_index=True)
+        st.dataframe(frame_display, width="stretch", hide_index=True)
         st.download_button(
             "Download 24-Hour Forecast (CSV)",
             data=frame.to_csv(index=False).encode("utf-8"),
@@ -366,7 +366,7 @@ with tabs[2]:
         "demand_zone_3_mw": "Zone 3 Demand",
         "Power demand": "Total Power Demand",
     })
-    st.line_chart(chart_hist, use_container_width=True)
+    st.line_chart(chart_hist, width="stretch")
 
     with st.expander("🔍 Detailed Historical Data Statistics & Quality Check"):
         stats_col1, stats_col2 = st.columns(2)
@@ -391,18 +391,18 @@ with tabs[3]:
         comp_df = pd.read_csv(metrics_csv_path)
         st.dataframe(
             comp_df[["Target", "Model", "Test_MAE", "Test_RMSE", "Test_R2", "Test_MAPE", "Is_Best"]].round(3),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
 
     st.markdown("#### 📉 Actual vs Predicted Demand on Held-Out Test Set")
     eval_plot_path = ROOT / "reports" / "actual_vs_predicted.png"
     if eval_plot_path.exists():
-        st.image(str(eval_plot_path), caption="Total Power Demand: Actual vs Predicted (1-Week Test Window)", use_container_width=True)
+        st.image(str(eval_plot_path), caption="Total Power Demand: Actual vs Predicted (1-Week Test Window)", width="stretch")
 
     zones_plot_path = ROOT / "reports" / "zone_comparison.png"
     if zones_plot_path.exists():
-        st.image(str(zones_plot_path), caption="Three-Zone Breakdown: Actual vs Predicted Demand", use_container_width=True)
+        st.image(str(zones_plot_path), caption="Three-Zone Breakdown: Actual vs Predicted Demand", width="stretch")
 
 
 with tabs[4]:
@@ -417,7 +417,7 @@ with tabs[4]:
         numeric_cols = live_records.select_dtypes(include=[np.number]).columns
         display_live = live_records.tail(24).copy()
         display_live[numeric_cols] = display_live[numeric_cols].round(2)
-        st.dataframe(display_live, use_container_width=True, hide_index=True)
+        st.dataframe(display_live, width="stretch", hide_index=True)
     else:
         st.info("Run a 24-hour horizon forecast in Tab 2 to initialize operational tracking records.")
 
@@ -426,4 +426,4 @@ with tabs[4]:
         numeric_act = observed_actuals.select_dtypes(include=[np.number]).columns
         display_act = observed_actuals.tail(24).copy()
         display_act[numeric_act] = display_act[numeric_act].round(2)
-        st.dataframe(display_act, use_container_width=True, hide_index=True)
+        st.dataframe(display_act, width="stretch", hide_index=True)
