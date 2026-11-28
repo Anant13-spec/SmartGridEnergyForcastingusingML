@@ -36,23 +36,47 @@ st.markdown("""
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap');
 
 :root {
-    --bg-canvas: #FAF9F6;
-    --bg-surface: #FFFFFF;
-    --text-primary: #111111;
-    --text-secondary: #52525B;
-    --border-hairline: rgba(0, 0, 0, 0.08);
-    --accent-primary: #0F4C81;
-    --accent-hover: #0B3A63;
-    --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.03);
+    color-scheme: dark;
+    --bg-canvas: #0B0F17;
+    --bg-surface: #131A26;
+    --bg-subtle: #182232;
+    --text-primary: #F1F5F9;
+    --text-secondary: #94A3B8;
+    --border-hairline: rgba(255, 255, 255, 0.08);
+    --accent-primary: #3B82F6;
+    --accent-hover: #2563EB;
+    --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.28), 0 4px 12px rgba(0, 0, 0, 0.22);
     --radius-outer: 12px;
     --radius-inner: 6px;
     --ease-tactile: 150ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-html, body, .stApp {
-    background-color: var(--bg-canvas);
-    color: var(--text-primary);
+html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
+    background-color: var(--bg-canvas) !important;
+    color: var(--text-primary) !important;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+[data-testid="stWidgetLabel"] label,
+[data-testid="stWidgetLabel"] p,
+[data-testid="stMarkdownContainer"] p,
+[data-testid="stMarkdownContainer"] li,
+[data-testid="stCaptionContainer"],
+.stSlider label,
+.stSelectbox label,
+.stNumberInput label,
+.stDateInput label {
+    color: var(--text-primary) !important;
+}
+
+[data-baseweb="select"] > div,
+[data-baseweb="input"] > div,
+.stDateInput input,
+.stNumberInput input {
+    background-color: var(--bg-surface) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-hairline) !important;
+    border-radius: var(--radius-inner) !important;
 }
 
 .block-container {
@@ -145,7 +169,7 @@ h1, h2, h3, .display-heading {
 
 .empty-state {
     background: var(--bg-surface);
-    border: 1px dashed rgba(0, 0, 0, 0.16);
+    border: 1px dashed rgba(255, 255, 255, 0.16);
     border-radius: var(--radius-outer);
     padding: 40px 28px;
     text-align: left;
@@ -168,11 +192,12 @@ h1, h2, h3, .display-heading {
 
 .inline-note {
     font-size: 0.85rem;
-    color: var(--text-secondary);
-    border-left: 2px solid var(--accent-primary);
-    padding: 6px 12px;
+    color: var(--text-primary);
+    border-left: 3px solid var(--accent-primary);
+    padding: 8px 14px;
     margin: 14px 0 18px 0;
-    background: rgba(15, 76, 129, 0.04);
+    background: rgba(59, 130, 246, 0.08);
+    border-radius: 0 var(--radius-inner) var(--radius-inner) 0;
 }
 
 [data-testid="stMetric"] {
@@ -183,10 +208,10 @@ h1, h2, h3, .display-heading {
     box-shadow: var(--shadow-subtle);
 }
 
-[data-testid="stMetricLabel"] {
-    font-size: 0.8rem;
-    color: var(--text-secondary);
-    font-weight: 500;
+[data-testid="stMetricLabel"], [data-testid="stMetricLabel"] p {
+    font-size: 0.8rem !important;
+    color: var(--text-secondary) !important;
+    font-weight: 500 !important;
 }
 
 [data-testid="stMetricValue"] {
@@ -194,7 +219,7 @@ h1, h2, h3, .display-heading {
     font-variant-numeric: tabular-nums;
     font-size: 1.55rem;
     font-weight: 600;
-    color: var(--text-primary);
+    color: var(--text-primary) !important;
     letter-spacing: -0.02em;
 }
 
@@ -216,7 +241,7 @@ h1, h2, h3, .display-heading {
     font-family: 'Inter', sans-serif;
     font-size: 0.9rem;
     font-weight: 500;
-    color: var(--text-secondary);
+    color: var(--text-secondary) !important;
     padding: 10px 2px;
     background: transparent;
     transition: color var(--ease-tactile);
@@ -241,14 +266,21 @@ div.stButton > button, div.stDownloadButton > button {
 }
 
 div.stButton > button[kind="primary"] {
-    background-color: var(--accent-primary);
-    border-color: var(--accent-primary);
-    color: #FFFFFF;
+    background-color: var(--accent-primary) !important;
+    border-color: var(--accent-primary) !important;
+    color: #FFFFFF !important;
 }
 
 div.stButton > button[kind="primary"]:hover {
-    background-color: var(--accent-hover);
-    border-color: var(--accent-hover);
+    background-color: var(--accent-hover) !important;
+    border-color: var(--accent-hover) !important;
+}
+
+div.stButton > button[kind="secondary"],
+div.stDownloadButton > button {
+    background-color: var(--bg-surface) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-hairline) !important;
 }
 
 div.stButton > button:active, div.stDownloadButton > button:active {
