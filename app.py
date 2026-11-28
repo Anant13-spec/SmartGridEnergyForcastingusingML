@@ -1,11 +1,9 @@
 from datetime import datetime, time
 from pathlib import Path
 import sys
-from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
-import requests
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parent
@@ -23,27 +21,267 @@ from morocco_hourly import (
     load_live_forecasts,
     load_observed_actuals,
     record_live_forecast,
-    save_observed_actual,
 )
 
 FORECAST_LOCATION = "Delhi, India"
 
 st.set_page_config(
-    page_title="SmartGrid AI | 3-Zone Energy Forecasting",
-    page_icon="⚡",
+    page_title="SmartGrid Forecasting Console",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 st.markdown("""
 <style>
-    .stApp { background-color: #0b1220; color: #e8eef8; }
-    .block-container { max-width: 1550px; padding-top: 1.5rem; padding-bottom: 3rem; }
-    [data-testid="stMetric"] { background: #131f32; border: 1px solid #263750; padding: 16px; border-radius: 14px; }
-    [data-testid="stMetricValue"] { color: #55dfbd; }
-    .hero { padding: 22px 26px; border: 1px solid #263750; border-radius: 16px; background: linear-gradient(120deg, #14243a, #0e333d); margin-bottom: 20px; }
-    .card { background: #131f32; border: 1px solid #263750; padding: 18px; border-radius: 12px; margin-bottom: 15px; }
-    .badge { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 0.82rem; font-weight: 600; background: #1a334e; color: #55dfbd; margin-right: 6px; }
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap');
+
+:root {
+    --bg-canvas: #FAF9F6;
+    --bg-surface: #FFFFFF;
+    --text-primary: #111111;
+    --text-secondary: #52525B;
+    --border-hairline: rgba(0, 0, 0, 0.08);
+    --accent-primary: #0F4C81;
+    --accent-hover: #0B3A63;
+    --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.03);
+    --radius-outer: 12px;
+    --radius-inner: 6px;
+    --ease-tactile: 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+html, body, .stApp {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.block-container {
+    max-width: 1280px;
+    padding-top: 2.5rem;
+    padding-bottom: 4rem;
+    padding-left: 2rem;
+    padding-right: 2rem;
+}
+
+h1, h2, h3, .display-heading {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--text-primary);
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+}
+
+.mono-meta {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+    color: var(--text-secondary);
+}
+
+.app-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-bottom: 24px;
+    margin-bottom: 28px;
+    border-bottom: 1px solid var(--border-hairline);
+}
+
+.app-title {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 2.25rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.08;
+    margin: 0;
+    color: var(--text-primary);
+}
+
+.app-subtitle {
+    margin: 8px 0 0 0;
+    font-size: 0.95rem;
+    color: var(--text-secondary);
+}
+
+.section-header {
+    margin-top: 8px;
+    margin-bottom: 20px;
+}
+
+.section-title {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    margin: 0 0 6px 0;
+    color: var(--text-primary);
+}
+
+.section-desc {
+    font-size: 0.92rem;
+    color: var(--text-secondary);
+    margin: 0;
+    line-height: 1.5;
+}
+
+.group-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-secondary);
+    margin: 20px 0 8px 0;
+}
+
+.surface-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-outer);
+    padding: 20px;
+    box-shadow: var(--shadow-subtle);
+}
+
+.empty-state {
+    background: var(--bg-surface);
+    border: 1px dashed rgba(0, 0, 0, 0.16);
+    border-radius: var(--radius-outer);
+    padding: 40px 28px;
+    text-align: left;
+}
+
+.empty-state-title {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin: 0 0 6px 0;
+}
+
+.empty-state-body {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    margin: 0;
+    line-height: 1.55;
+}
+
+.inline-note {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    border-left: 2px solid var(--accent-primary);
+    padding: 6px 12px;
+    margin: 14px 0 18px 0;
+    background: rgba(15, 76, 129, 0.04);
+}
+
+[data-testid="stMetric"] {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-outer);
+    padding: 16px 18px;
+    box-shadow: var(--shadow-subtle);
+}
+
+[data-testid="stMetricLabel"] {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+[data-testid="stMetricValue"] {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 1.55rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+}
+
+[data-testid="stMetricDelta"] {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+}
+
+.stTabs [data-baseweb="tab-list"] {
+    gap: 24px;
+    border-bottom: 1px solid var(--border-hairline);
+    margin-top: 32px;
+    margin-bottom: 24px;
+    background: transparent;
+}
+
+.stTabs [data-baseweb="tab"] {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    padding: 10px 2px;
+    background: transparent;
+    transition: color var(--ease-tactile);
+}
+
+.stTabs [aria-selected="true"] {
+    color: var(--accent-primary) !important;
+    font-weight: 600;
+}
+
+.stTabs [data-baseweb="tab-highlight"] {
+    background-color: var(--accent-primary) !important;
+    height: 2px;
+}
+
+div.stButton > button, div.stDownloadButton > button {
+    border-radius: var(--radius-inner);
+    font-weight: 500;
+    font-size: 0.9rem;
+    padding: 0.55rem 1.15rem;
+    transition: transform var(--ease-tactile), background-color var(--ease-tactile), border-color var(--ease-tactile);
+}
+
+div.stButton > button[kind="primary"] {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: #FFFFFF;
+}
+
+div.stButton > button[kind="primary"]:hover {
+    background-color: var(--accent-hover);
+    border-color: var(--accent-hover);
+}
+
+div.stButton > button:active, div.stDownloadButton > button:active {
+    transform: scale(0.98);
+}
+
+div.stButton > button:focus-visible,
+div.stDownloadButton > button:focus-visible,
+[data-baseweb="select"] *:focus-visible,
+input:focus-visible {
+    outline: 2px solid var(--accent-primary) !important;
+    outline-offset: 2px !important;
+}
+
+[data-testid="stDataFrame"] {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-outer);
+    overflow: hidden;
+}
+
+.app-footer {
+    margin-top: 56px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border-hairline);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -74,114 +312,106 @@ last_timestamp = hourly_df["Datetime"].max()
 first_date = first_timestamp.date()
 last_date = last_timestamp.date()
 
-st.markdown("""
-<div class="hero">
-  <div style="display: flex; justify-content: space-between; align-items: center;">
-    <div>
-      <h1 style="margin:0; font-size: 2.1rem;">⚡ SmartGrid Energy Forecasting System</h1>
-      <p style="margin-top:6px; color:#b9cbe0; font-size: 1.05rem;">
-        Multi-Zone & Total Electricity Demand Predictive Intelligence · High-Frequency ML Forecasting
-      </p>
-    </div>
-    <div style="text-align: right;">
-      <span class="badge">4-Year Dataset (2021–2024)</span>
-      <span class="badge">393,152 Observations</span>
-      <span class="badge">R² > 0.99</span>
-    </div>
+st.markdown(f"""
+<div class="app-header">
+  <div>
+    <h1 class="app-title">SmartGrid Load Forecasting</h1>
+    <p class="app-subtitle">{FORECAST_LOCATION} · 3-Zone &amp; Total System Demand</p>
+  </div>
+  <div class="mono-meta" style="text-align: right;">
+    {first_date.year}–{last_date.year} · 393,152 RECORDS · 4 TARGETS
   </div>
 </div>
 """, unsafe_allow_html=True)
 
-overview = st.columns(5)
-overview[0].metric("Historical Records", f"{393152:,}", "5-Min Resolution")
-overview[1].metric("Coverage Period", f"{first_date.year} – {last_date.year}", "48 Months")
-overview[2].metric("Forecast Targets", "4 Targets", "3 Zones + Total")
-overview[3].metric("Total Demand R²", "0.9966", "MAE: 27.95 MW")
-overview[4].metric("Average System Load", f"{hourly_df['Power demand'].mean():,.0f} MW", "Peak: 8,632 MW")
+overview = st.columns(4)
+overview[0].metric("Observations", "393,152", "5-min sampling")
+overview[1].metric("Coverage", f"{first_date.year} – {last_date.year}", "48 months")
+overview[2].metric("Total Demand R²", "0.9966", "Test MAE 27.95 MW")
+overview[3].metric("Mean Grid Load", f"{hourly_df['Power demand'].mean():,.0f} MW", "Peak 8,632 MW")
 
 tabs = st.tabs([
-    "🎯 User-Based Prediction",
-    "⚡ 24-Hour Horizon Forecast",
-    "📈 Historical Grid Analytics",
-    "🧪 Model Comparison & Benchmarks",
-    "📝 Actuals Tracking",
+    "Scenario Prediction",
+    "24-Hour Forecast",
+    "Historical Analytics",
+    "Model Benchmarks",
+    "Actuals Tracking",
 ])
 
 
 with tabs[0]:
-    st.subheader("🎯 Real-Time ML Demand Prediction from User Inputs")
-    st.write(
-        "Specify meteorological conditions and forecast timing. The system retrieves the latest historical "
-        "load continuity lags from the real dataset and feeds all features into the actual trained ML model. "
-        "**Zero mock data or random values.**"
-    )
+    st.markdown("""
+    <div class="section-header">
+      <h2 class="section-title">Scenario &amp; Point-in-Time Prediction</h2>
+      <p class="section-desc">
+        Configure meteorological parameters and target timestamp. Historical continuity lags are retrieved
+        from the recorded 5-minute dataset and passed directly to the trained models.
+      </p>
+    </div>
+    """, unsafe_allow_html=True)
 
-    col_preset, col_model_pick, col_target_pick = st.columns([2, 1.5, 1.5])
-    with col_preset:
+    ctrl_col, out_col = st.columns([1.05, 1.35], gap="large")
+
+    with ctrl_col:
+        st.markdown('<div class="group-label">Model &amp; Preset Configuration</div>', unsafe_allow_html=True)
         preset_choice = st.selectbox(
-            "Quick Scenario Preset (optional)",
+            "Weather Preset",
             ["Custom (Manual Inputs)", *list(PRESETS.keys())],
-            help="Select a predefined realistic meteorological scenario or customize below.",
         )
-    with col_model_pick:
-        available_models = ["Best Model (Auto)", "Linear Regression (Ridge)", "HistGradientBoosting", "Random Forest", "XGBoost"]
-        selected_model_option = st.selectbox("Inference Model", available_models)
-        model_name_param = None if selected_model_option == "Best Model (Auto)" else selected_model_option
+        c_mod, c_tgt = st.columns(2)
+        with c_mod:
+            available_models = ["Best Model (Auto)", "Linear Regression (Ridge)", "HistGradientBoosting", "Random Forest", "XGBoost"]
+            selected_model_option = st.selectbox("Model", available_models)
+            model_name_param = None if selected_model_option == "Best Model (Auto)" else selected_model_option
+        with c_tgt:
+            target_options = ["All Zones + Total Demand", "Total Grid Demand", "Zone 1", "Zone 2", "Zone 3"]
+            selected_target_ui = st.selectbox("Target", target_options)
 
-    with col_target_pick:
-        target_options = ["All Zones + Total Demand", "Total Grid Demand", "Zone 1", "Zone 2", "Zone 3"]
-        selected_target_ui = st.selectbox("Forecasting Target", target_options)
+        preset_vals = PRESETS[preset_choice] if preset_choice in PRESETS else PRESETS["Typical Day"]
 
-    if preset_choice in PRESETS:
-        preset_vals = PRESETS[preset_choice]
-    else:
-        preset_vals = PRESETS["Typical Day"]
+        st.markdown('<div class="group-label">Meteorological Inputs</div>', unsafe_allow_html=True)
+        w1, w2 = st.columns(2)
+        with w1:
+            temp_input = st.slider("Temperature (°C)", min_value=0.0, max_value=50.0, value=float(preset_vals["temp"]), step=0.5)
+            rhum_input = st.slider("Relative Humidity (%)", min_value=5.0, max_value=100.0, value=float(preset_vals["rhum"]), step=1.0)
+            pres_input = st.slider("Pressure (hPa)", min_value=980.0, max_value=1035.0, value=float(preset_vals["pres"]), step=1.0)
+        with w2:
+            dwpt_input = st.slider("Dew Point (°C)", min_value=-15.0, max_value=35.0, value=float(preset_vals["dwpt"]), step=0.5)
+            wspd_input = st.slider("Wind Speed (km/h)", min_value=0.0, max_value=80.0, value=float(preset_vals["wspd"]), step=1.0)
+            wdir_input = st.slider("Wind Direction (°)", min_value=0.0, max_value=360.0, value=float(preset_vals["wdir"]), step=5.0)
 
-    st.markdown("#### 🌤️ Meteorological & Weather Inputs")
-    w_col1, w_col2, w_col3 = st.columns(3)
-    with w_col1:
-        temp_input = st.slider("Temperature (°C)", min_value=0.0, max_value=50.0, value=float(preset_vals["temp"]), step=0.5)
-        rhum_input = st.slider("Relative Humidity (%)", min_value=5.0, max_value=100.0, value=float(preset_vals["rhum"]), step=1.0)
+        if dwpt_input > temp_input:
+            st.warning(f"Dew point ({dwpt_input:.1f} °C) exceeds ambient temperature ({temp_input:.1f} °C).")
 
-    with w_col2:
-        dwpt_input = st.slider("Dew Point (°C)", min_value=-15.0, max_value=35.0, value=float(preset_vals["dwpt"]), step=0.5)
-        wspd_input = st.slider("Wind Speed (km/h)", min_value=0.0, max_value=80.0, value=float(preset_vals["wspd"]), step=1.0)
+        st.markdown('<div class="group-label">Timestamp Alignment</div>', unsafe_allow_html=True)
+        t1, t2, t3 = st.columns([1.4, 1, 1])
+        with t1:
+            forecast_date_input = st.date_input("Date", value=last_date)
+        with t2:
+            forecast_hour = st.number_input("Hour (0–23)", min_value=0, max_value=23, value=14, step=1)
+        with t3:
+            forecast_min = st.selectbox("Minute", [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55], index=0)
 
-    with w_col3:
-        pres_input = st.slider("Atmospheric Pressure (hPa)", min_value=980.0, max_value=1035.0, value=float(preset_vals["pres"]), step=1.0)
-        wdir_input = st.slider("Wind Direction (°)", min_value=0.0, max_value=360.0, value=float(preset_vals["wdir"]), step=5.0)
+        forecast_dt = datetime.combine(forecast_date_input, time(int(forecast_hour), int(forecast_min)))
 
-    st.markdown("#### ⏱️ Forecast Timestamp & Temporal Alignment")
-    t_col1, t_col2, t_col3 = st.columns(3)
-    with t_col1:
-        forecast_date_input = st.date_input("Forecast Date", value=last_date)
-    with t_col2:
-        forecast_hour = st.number_input("Hour of Day (0–23)", min_value=0, max_value=23, value=14, step=1)
-    with t_col3:
-        forecast_min = st.selectbox("Minute (5-min intervals)", [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55], index=0)
+        user_weather = {
+            "temp": temp_input,
+            "dwpt": dwpt_input,
+            "rhum": rhum_input,
+            "wdir": wdir_input,
+            "wspd": wspd_input,
+            "pres": pres_input,
+        }
 
-    forecast_dt = datetime.combine(forecast_date_input, time(int(forecast_hour), int(forecast_min)))
-
-    user_weather = {
-        "temp": temp_input,
-        "dwpt": dwpt_input,
-        "rhum": rhum_input,
-        "wdir": wdir_input,
-        "wspd": wspd_input,
-        "pres": pres_input,
-    }
-
-    st.write("")
-    btn_col1, btn_col2, btn_col3 = st.columns([1, 2, 1])
-    with btn_col2:
-        run_user_predict = st.button("🚀 Generate Real ML Prediction", type="primary", width="stretch")
+        st.write("")
+        run_user_predict = st.button("Run Prediction", type="primary", width="stretch")
 
     if run_user_predict:
         try:
-            with st.spinner("Executing trained model inference pipeline..."):
+            with st.spinner("Running model inference..."):
                 if selected_target_ui == "All Zones + Total Demand":
                     multi_res = predict_all_zones(forecast_dt, user_weather, model_name=model_name_param)
-                    st.session_state["user_pred_result"] = ("multi", multi_res)
+                    st.session_state["user_pred_result"] = ("multi", multi_res, forecast_dt)
                 else:
                     t_map = {
                         "Total Grid Demand": "Power demand",
@@ -191,97 +421,99 @@ with tabs[0]:
                     }
                     t_key = t_map[selected_target_ui]
                     single_res = predict_demand(forecast_dt, user_weather, target=t_key, model_name=model_name_param)
-                    st.session_state["user_pred_result"] = ("single", single_res)
+                    st.session_state["user_pred_result"] = ("single", single_res, forecast_dt)
         except Exception as exc:
-            st.error(f"Inference error: {exc}")
+            with out_col:
+                st.error(f"Inference error: {exc}")
 
-    if "user_pred_result" in st.session_state:
-        kind, res = st.session_state["user_pred_result"]
-        st.divider()
-        st.markdown(f"### 📊 Prediction Output · Timestamp: `{forecast_dt.strftime('%Y-%m-%d %H:%M')}`")
+    with out_col:
+        st.markdown('<div class="group-label">Inference Output</div>', unsafe_allow_html=True)
+        if "user_pred_result" in st.session_state:
+            kind, res, pred_dt = st.session_state["user_pred_result"]
+            st.markdown(f'<div class="mono-meta" style="margin-bottom: 14px;">TIMESTAMP {pred_dt.strftime("%Y-%m-%d %H:%M")}</div>', unsafe_allow_html=True)
 
-        if kind == "multi":
-            p_cols = st.columns(4)
-            z1 = res["demand_zone_1_mw"]
-            z2 = res["demand_zone_2_mw"]
-            z3 = res["demand_zone_3_mw"]
-            total = res["Power demand"]
+            if kind == "multi":
+                z1 = res["demand_zone_1_mw"]
+                z2 = res["demand_zone_2_mw"]
+                z3 = res["demand_zone_3_mw"]
+                total = res["Power demand"]
 
-            p_cols[0].metric(
-                "Zone 1 Demand",
-                f"{z1['prediction_mw']:,.1f} MW",
-                f"{z1['delta_mw']:+,.1f} MW vs baseline",
-            )
-            p_cols[1].metric(
-                "Zone 2 Demand",
-                f"{z2['prediction_mw']:,.1f} MW",
-                f"{z2['delta_mw']:+,.1f} MW vs baseline",
-            )
-            p_cols[2].metric(
-                "Zone 3 Demand",
-                f"{z3['prediction_mw']:,.1f} MW",
-                f"{z3['delta_mw']:+,.1f} MW vs baseline",
-            )
-            p_cols[3].metric(
-                "Total Grid Demand",
-                f"{total['prediction_mw']:,.1f} MW",
-                f"{total['delta_mw']:+,.1f} MW vs baseline",
-            )
+                r1c1, r1c2 = st.columns(2)
+                r1c1.metric("Zone 1 Demand", f"{z1['prediction_mw']:,.1f} MW", f"{z1['delta_mw']:+,.1f} MW vs baseline")
+                r1c2.metric("Zone 2 Demand", f"{z2['prediction_mw']:,.1f} MW", f"{z2['delta_mw']:+,.1f} MW vs baseline")
 
-            st.info(
-                f"ℹ️ **Zone Sum vs Grid Load Consistency:** Sum of Zone 1 + 2 + 3 is **{res['Combined_Zones_Sum']:,.1f} MW**, "
-                f"while Total State Power Demand is **{total['prediction_mw']:,.1f} MW** (difference: **{res['Difference_Total_vs_Sum']:+,.1f} MW**). "
-                "In regional grid dispatch, total demand accounts for state-wide gross drawal including transmission/auxiliary load, "
-                "while zones cover individual distribution areas."
-            )
+                r2c1, r2c2 = st.columns(2)
+                r2c1.metric("Zone 3 Demand", f"{z3['prediction_mw']:,.1f} MW", f"{z3['delta_mw']:+,.1f} MW vs baseline")
+                r2c2.metric("Total Grid Demand", f"{total['prediction_mw']:,.1f} MW", f"{total['delta_mw']:+,.1f} MW vs baseline")
 
-            chart_df = pd.DataFrame({
-                "Entity": ["Zone 1", "Zone 2", "Zone 3", "Combined Zones Sum", "Total Grid Demand"],
-                "Predicted Load (MW)": [
-                    z1["prediction_mw"],
-                    z2["prediction_mw"],
-                    z3["prediction_mw"],
-                    res["Combined_Zones_Sum"],
-                    total["prediction_mw"],
-                ],
-                "Baseline Reference (MW)": [
-                    z1["baseline_mw"],
-                    z2["baseline_mw"],
-                    z3["baseline_mw"],
-                    round(z1["baseline_mw"] + z2["baseline_mw"] + z3["baseline_mw"], 1),
-                    total["baseline_mw"],
-                ],
-            }).set_index("Entity")
-            st.bar_chart(chart_df, width="stretch")
+                st.markdown(
+                    f'<div class="inline-note">'
+                    f'Combined zones sum: <strong>{res["Combined_Zones_Sum"]:,.1f} MW</strong> · '
+                    f'Total power demand: <strong>{total["prediction_mw"]:,.1f} MW</strong> '
+                    f'(variance: {res["Difference_Total_vs_Sum"]:+,.1f} MW). '
+                    f'Each series is modeled independently.'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
 
+                chart_df = pd.DataFrame({
+                    "Series": ["Zone 1", "Zone 2", "Zone 3", "Zones Sum", "Total Demand"],
+                    "Predicted (MW)": [
+                        z1["prediction_mw"],
+                        z2["prediction_mw"],
+                        z3["prediction_mw"],
+                        res["Combined_Zones_Sum"],
+                        total["prediction_mw"],
+                    ],
+                    "Baseline (MW)": [
+                        z1["baseline_mw"],
+                        z2["baseline_mw"],
+                        z3["baseline_mw"],
+                        round(z1["baseline_mw"] + z2["baseline_mw"] + z3["baseline_mw"], 1),
+                        total["baseline_mw"],
+                    ],
+                }).set_index("Series")
+                st.bar_chart(chart_df, width="stretch")
+            else:
+                s1, s2 = st.columns(2)
+                s1.metric(f"Predicted {res['display_name']}", f"{res['prediction_mw']:,.1f} MW", f"{res['delta_mw']:+,.1f} MW vs baseline")
+                s2.metric("Historical Baseline Lag", f"{res['baseline_mw']:,.1f} MW")
+                pct_delta = (res["delta_mw"] / max(res["baseline_mw"], 1.0)) * 100.0
+                st.markdown(
+                    f'<div class="inline-note">'
+                    f'Model: <strong>{res["model_used"]}</strong> · Weather delta: <strong>{pct_delta:+.2f}%</strong>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
         else:
-            p_cols = st.columns(3)
-            p_cols[0].metric(
-                f"Predicted {res['display_name']}",
-                f"{res['prediction_mw']:,.1f} MW",
-                f"{res['delta_mw']:+,.1f} MW vs baseline",
-            )
-            p_cols[1].metric("Historical Baseline Lag", f"{res['baseline_mw']:,.1f} MW")
-            pct_delta = (res['delta_mw'] / max(res['baseline_mw'], 1.0)) * 100.0
-            p_cols[2].metric("Weather Delta %", f"{pct_delta:+.2f}%")
-
-            st.caption(f"Model used for inference: **{res['model_used']}**")
+            st.markdown("""
+            <div class="empty-state">
+              <p class="empty-state-title">No inference run yet</p>
+              <p class="empty-state-body">
+                Adjust meteorological sliders or select a scenario preset on the left, then click
+                <strong>Run Prediction</strong> to compute demand estimates across Zone 1, Zone 2, Zone 3,
+                and Total Grid Demand against the historical lag baseline.
+              </p>
+            </div>
+            """, unsafe_allow_html=True)
 
 
 with tabs[1]:
-    st.subheader(f"⚡ 24-Hour Horizon Forecast · Zone 1, 2, 3 & Total Grid Load")
-    st.write(
-        f"Generate sequential 24-hour horizon forecasts for {FORECAST_LOCATION} using hourly weather inputs, "
-        "recursively updating historical demand lags."
-    )
+    st.markdown(f"""
+    <div class="section-header">
+      <h2 class="section-title">24-Hour Recursive Horizon Forecast</h2>
+      <p class="section-desc">
+        Sequential 24-hour load trajectory for {FORECAST_LOCATION} using Open-Meteo hourly weather
+        forecasts and autoregressive lag feedback.
+      </p>
+    </div>
+    """, unsafe_allow_html=True)
 
-    _, f_btn_col, _ = st.columns([1, 2, 1])
-    with f_btn_col:
-        run_24h = st.button("Forecast Next 24 Hours", type="primary", width="stretch", key="run_24h_btn")
+    run_24h = st.button("Generate 24-Hour Forecast", type="primary", key="run_24h_btn")
 
     if run_24h:
         try:
-            with st.spinner("Fetching hourly weather and forecasting 24-hour load trajectory…"):
+            with st.spinner("Fetching hourly weather and running 24-step recursive forecast..."):
                 live = fetch_open_meteo_hourly("Delhi")
                 f_df = forecast_next_24(hourly_df, live["weather"], hourly_artifact)
                 f_df = add_empirical_bands(f_df)
@@ -297,21 +529,24 @@ with tabs[1]:
     saved_24h = st.session_state.get("live_24h_forecast")
     if saved_24h:
         frame = saved_24h["frame"]
-        st.divider()
-        st.markdown(f"### 📍 {saved_24h['location']} · 24-Hour Ahead Lookahead")
-        st.caption(f"Timezone: {saved_24h['timezone']} · Forecast window: {frame['Datetime'].min()} to {frame['Datetime'].max()}")
+        st.markdown(
+            f'<div class="mono-meta" style="margin: 18px 0 16px 0;">'
+            f'{saved_24h["location"].upper()} · {saved_24h["timezone"]} · '
+            f'{frame["Datetime"].min()} TO {frame["Datetime"].max()}'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
 
         p_cols = st.columns(4)
         for col, target, label in zip(p_cols[:3], TARGETS, ["Zone 1 Peak", "Zone 2 Peak", "Zone 3 Peak"]):
             peak_row = frame.loc[frame[target].idxmax()]
-            col.metric(label, f"{peak_row[target]:,.0f} MW")
-            col.caption(pd.Timestamp(peak_row["Datetime"]).strftime("%a %d %b · %H:%M"))
+            col.metric(label, f"{peak_row[target]:,.0f} MW", pd.Timestamp(peak_row["Datetime"]).strftime("%a %d %b · %H:%M"))
 
         if "Power demand" in frame:
             tot_peak = frame.loc[frame["Power demand"].idxmax()]
-            p_cols[3].metric("Total Demand Peak", f"{tot_peak['Power demand']:,.0f} MW")
-            p_cols[3].caption(pd.Timestamp(tot_peak["Datetime"]).strftime("%a %d %b · %H:%M"))
+            p_cols[3].metric("Total Demand Peak", f"{tot_peak['Power demand']:,.0f} MW", pd.Timestamp(tot_peak["Datetime"]).strftime("%a %d %b · %H:%M"))
 
+        st.write("")
         plot_cols = [*TARGETS, "Combined_Zones"]
         if "Power demand" in frame:
             plot_cols.append("Power demand")
@@ -330,21 +565,35 @@ with tabs[1]:
         frame_display[numeric_f] = frame_display[numeric_f].round(2)
         st.dataframe(frame_display, width="stretch", hide_index=True)
         st.download_button(
-            "Download 24-Hour Forecast (CSV)",
+            "Export CSV",
             data=frame.to_csv(index=False).encode("utf-8"),
             file_name="smart_grid_24h_forecast.csv",
             mime="text/csv",
         )
     else:
-        st.info("Click **Forecast Next 24 Hours** above to run the 24-hour horizon model.")
+        st.markdown("""
+        <div class="empty-state" style="margin-top: 16px;">
+          <p class="empty-state-title">No 24-hour trajectory generated</p>
+          <p class="empty-state-body">
+            Click <strong>Generate 24-Hour Forecast</strong> to fetch upcoming hourly weather and roll forward
+            recursive demand predictions across all 24 hours.
+          </p>
+        </div>
+        """, unsafe_allow_html=True)
 
 
 with tabs[2]:
-    st.subheader("📈 Historical Grid Analytics (2021 – 2024)")
-    st.write("Explore 4 years of continuous 5-minute / hourly electricity consumption across the 3 zones and total grid load.")
+    st.markdown("""
+    <div class="section-header">
+      <h2 class="section-title">Historical Grid Analytics (2021–2024)</h2>
+      <p class="section-desc">
+        Inspect continuous hourly demand series and meteorological distributions across the 4-year observation window.
+      </p>
+    </div>
+    """, unsafe_allow_html=True)
 
     hist_date_range = st.date_input(
-        "Select Historical Date Window",
+        "Date Range",
         value=(last_date - pd.Timedelta(days=30), last_date),
         min_value=first_date,
         max_value=last_date,
@@ -368,23 +617,27 @@ with tabs[2]:
     })
     st.line_chart(chart_hist, width="stretch")
 
-    with st.expander("🔍 Detailed Historical Data Statistics & Quality Check"):
+    with st.expander("Summary Statistics & Distribution Tables"):
         stats_col1, stats_col2 = st.columns(2)
         with stats_col1:
-            st.markdown("#### Demand Distributions (MW)")
-            st.dataframe(filtered_hist[[*TARGETS, "Power demand"]].describe().T[["mean", "std", "min", "50%", "max"]].round(1))
+            st.markdown('<div class="group-label">Demand Distributions (MW)</div>', unsafe_allow_html=True)
+            st.dataframe(filtered_hist[[*TARGETS, "Power demand"]].describe().T[["mean", "std", "min", "50%", "max"]].round(1), width="stretch")
         with stats_col2:
-            st.markdown("#### Weather Distributions")
+            st.markdown('<div class="group-label">Weather Distributions</div>', unsafe_allow_html=True)
             weather_col_list = list(WEATHER_FIELDS.keys())
-            st.dataframe(filtered_hist[weather_col_list].describe().T[["mean", "std", "min", "50%", "max"]].round(1))
+            st.dataframe(filtered_hist[weather_col_list].describe().T[["mean", "std", "min", "50%", "max"]].round(1), width="stretch")
 
 
 with tabs[3]:
-    st.subheader("🧪 Model Performance Comparison & Benchmark Evaluation")
-    st.write(
-        "All models evaluated on strict forward chronological test split (late 2024 holdout, 58,930 observations). "
-        "No data leakage; trained with past observations only."
-    )
+    st.markdown("""
+    <div class="section-header">
+      <h2 class="section-title">Model Benchmarks &amp; Chronological Evaluation</h2>
+      <p class="section-desc">
+        Evaluated on a strict forward chronological test split (late 2024 holdout, 58,930 observations)
+        with zero future data leakage.
+      </p>
+    </div>
+    """, unsafe_allow_html=True)
 
     metrics_csv_path = ROOT / "reports" / "model_comparison.csv"
     if metrics_csv_path.exists():
@@ -395,35 +648,58 @@ with tabs[3]:
             hide_index=True,
         )
 
-    st.markdown("#### 📉 Actual vs Predicted Demand on Held-Out Test Set")
-    eval_plot_path = ROOT / "reports" / "actual_vs_predicted.png"
-    if eval_plot_path.exists():
-        st.image(str(eval_plot_path), caption="Total Power Demand: Actual vs Predicted (1-Week Test Window)", width="stretch")
-
-    zones_plot_path = ROOT / "reports" / "zone_comparison.png"
-    if zones_plot_path.exists():
-        st.image(str(zones_plot_path), caption="Three-Zone Breakdown: Actual vs Predicted Demand", width="stretch")
+    st.markdown('<div class="group-label" style="margin-top: 32px;">Held-Out Test Window Plots</div>', unsafe_allow_html=True)
+    plot_c1, plot_c2 = st.columns(2, gap="large")
+    with plot_c1:
+        eval_plot_path = ROOT / "reports" / "actual_vs_predicted.png"
+        if eval_plot_path.exists():
+            st.image(str(eval_plot_path), caption="Total Power Demand: Actual vs Predicted (1-Week Test Window)", width="stretch")
+    with plot_c2:
+        zones_plot_path = ROOT / "reports" / "zone_comparison.png"
+        if zones_plot_path.exists():
+            st.image(str(zones_plot_path), caption="Three-Zone Breakdown: Actual vs Predicted Demand", width="stretch")
 
 
 with tabs[4]:
-    st.subheader("📝 Record Actual Hourly Readings & Monitor Operational Error")
-    st.write("Log post-forecast verified meter readings to track real-world operational forecast drift.")
+    st.markdown("""
+    <div class="section-header">
+      <h2 class="section-title">Operational Actuals &amp; Forecast Log</h2>
+      <p class="section-desc">
+        Review recorded 24-hour forecast runs and observed post-forecast meter readings.
+      </p>
+    </div>
+    """, unsafe_allow_html=True)
 
     live_records = load_live_forecasts()
     observed_actuals = load_observed_actuals()
 
     if not live_records.empty:
-        st.markdown("#### Recent Live Forecasts")
+        st.markdown('<div class="group-label">Recent Live Forecasts</div>', unsafe_allow_html=True)
         numeric_cols = live_records.select_dtypes(include=[np.number]).columns
         display_live = live_records.tail(24).copy()
         display_live[numeric_cols] = display_live[numeric_cols].round(2)
         st.dataframe(display_live, width="stretch", hide_index=True)
     else:
-        st.info("Run a 24-hour horizon forecast in Tab 2 to initialize operational tracking records.")
+        st.markdown("""
+        <div class="empty-state">
+          <p class="empty-state-title">No live forecast runs logged</p>
+          <p class="empty-state-body">
+            Run a 24-hour horizon forecast in the <strong>24-Hour Forecast</strong> tab to initialize
+            timestamped operational records here.
+          </p>
+        </div>
+        """, unsafe_allow_html=True)
 
     if not observed_actuals.empty:
-        st.markdown("#### Recorded Observations")
+        st.markdown('<div class="group-label">Recorded Observations</div>', unsafe_allow_html=True)
         numeric_act = observed_actuals.select_dtypes(include=[np.number]).columns
         display_act = observed_actuals.tail(24).copy()
         display_act[numeric_act] = display_act[numeric_act].round(2)
         st.dataframe(display_act, width="stretch", hide_index=True)
+
+st.markdown("""
+<div class="app-footer">
+  <span>SMARTGRID FORECASTING CONSOLE</span>
+  <span>CHRONOLOGICAL SPLIT · ZERO LEAKAGE · 5-MIN &amp; HOURLY PIPELINE</span>
+</div>
+""", unsafe_allow_html=True)
